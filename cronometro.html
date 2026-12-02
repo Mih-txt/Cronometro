@@ -1,32 +1,22 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cronômetro Simples</title>
-    <link rel="stylesheet" href="cronometro.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>cronometro</title>
+<link rel="stylesheet" href="cronometro.css">
 </head>
-    <body>
-        <main class="calculadora" aria-label="Cronômetro">
 
-            <div class="tela">
-                <div class="expressao" id="expressao"></div>
-                <div class="visor" id="visor" role="timer">00:00,00</div>
-            </div>
+<body>
+<div class="cronometro">
+<div id="display">00:00:00</div>
 
-            <div class="teclado">
-                <button type="button" class="tecla escura" data-acao="zerar" aria-label="Zerar cronômetro">C</button>
-                <button type="button" class="tecla escura" data-acao="volta" aria-label="Registrar volta" id="btn-volta">Volta</button>
-                <button type="button" class="tecla largo" data-acao="alternar" aria-label="Iniciar ou pausar" id="btn-alternar">Iniciar</button>
-            </div>
+<button id="startStop" title="Iniciar / Pausar (Espaço, I ou P)">Iniciar</button>
+<button id="reset" title="Parar e zerar (S ou Esc)">Parar</button>
 
-            <div class="tela lista-voltas" aria-label="Voltas">
-                <ol id="voltas" class="voltas"></ol>
-                <p class="vazio" id="vazio">Nenhuma volta registrada</p>
-            </div>
-        </main>
-
-        <script src="cronometro.js"></script>
-    </body>
-
+<h3>Histórico:</h3> 
+<ul id="historico" class="historico"></ul>
+</div>
+<script src="cronometro.js"></script>
+</body>
 </html>

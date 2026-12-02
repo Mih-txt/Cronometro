@@ -1,163 +1,141 @@
-function criarCronometro() {
-    let acumulado = 0;      
-    let inicio = null;      
-    let rodando = false;
-    let voltas = [];        
-    let ultimaVolta = 0; 
-    let expressao = "";
+let intervalo = null;
+let rodando = false;
+let encerrado = true;  
+let totalPausas = 0;
 
-    const tempoAtual = () => {
-        return rodando ? acumulado + (performance.now() - inicio) : acumulado;
-    };
+const display = document.getElementById("display");
+const startStop = document.getElementById("startStop");
+const reset = document.getElementById("reset");
+const historico = document.getElementById("historico");
 
-    const estado = () => ({
-        visor: tempoAtual(),
-        expressao: expressao,
-        rodando: rodando,
-        voltas: voltas
-    });
-
-    const alternar = () => {
-        if (rodando) {
-            acumulado += performance.now() - inicio;
-            inicio = null;
-            rodando = false;
-        } else {
-            inicio = performance.now();
-            rodando = true;
-        }
-        return estado();
-    };
-
-    const volta = () => {
-        if (!rodando) {
-            return estado();
-        }
-
-        const total = tempoAtual();
-        const parcial = total - ultimaVolta;
-
-        voltas.unshift({ numero: voltas.length + 1, parcial: parcial, total: total });
-        ultimaVolta = total;
-        expressao = `Volta ${voltas.length} · ${formatar(parcial)}`;
-        return estado();
-    };
-
-    const zerar = () => {
-        acumulado = 0;
-        inicio = null;
-        rodando = false;
-        voltas = [];
-        ultimaVolta = 0;
-        expressao = "";
-        return estado();
-    };
-
-    return { alternar, volta, zerar, estado };
+function pad(n) {
+    return n < 10 ? "0" + n : String(n);
 }
-
-const pad = (n, tamanho = 2) => String(n).padStart(tamanho, "0");
 
 function formatar(ms) {
+    const minutos = Math.floor(ms / 60000);
+    const segundos = Math.floor(ms / 1000) % 60;
     const centesimos = Math.floor(ms / 10) % 100;
-    const totalSegundos = Math.floor(ms / 1000);
-    const segundos = totalSegundos % 60;
-    const minutos = Math.floor(totalSegundos / 60) % 60;
-    const horas = Math.floor(totalSegundos / 3600);
 
-    const base = `${pad(minutos)}:${pad(segundos)},${pad(centesimos)}`;
-    return horas > 0 ? `${horas}:${base}` : base;
+    return `${pad(minutos)}:${pad(segundos)}:${pad(centesimos)}`;
 }
 
-const cronometro = criarCronometro();
-const visor = document.getElementById("visor");
-const expressao = document.getElementById("expressao");
-const listaVoltas = document.getElementById("voltas");
-const vazio = document.getElementById("vazio");
-const botaoAlternar = document.getElementById("btn-alternar");
-const botaoVolta = document.getElementById("btn-volta");
-const botoes = document.querySelectorAll(".tecla");
+function formatarHora(data) {
+    return `${pad(data.getHours())}:${pad(data.getMinutes())}:${pad(data.getSeconds())}`;
+}
 
-let quadro = null;
-let totalVoltasDesenhadas = -1;
+function tempoDecorrido() {
+    if (!rodando) {
+        return acumulado;
+    }
+    return acumulado + Math.max(0, Date.now() - inicio);
+}
 
-const desenharVoltas = (voltas) => {
-    if (voltas.length === totalVoltasDesenhadas) {
+function atualizarDisplay() {
+    display.textContent = formatar(tempoDecorrido());
+}
+
+function atualizarBotao() {
+    if (rodando) {
+        startStop.textContent = "Pausar";
+    } else {
+        startStop.textContent = encerrado ? "Iniciar" : "Continuar";
+    }
+}
+
+function registrarPausa() {
+    totalPausas++;
+
+    const timestamp = formatar(acumulado);
+    const item = document.createElement("li");
+    item.textContent = `Pausa ${totalPausas}: ${timestamp}`;
+    item.title = `Pausado às ${formatarHora(new Date())}`;
+    historico.prepend(item); 
+
+    console.log("Tempo registrado: " + timestamp);
+}
+
+function iniciar() {
+    if (rodando) {
         return;
     }
-    totalVoltasDesenhadas = voltas.length;
 
-    listaVoltas.innerHTML = "";
-    voltas.forEach((v) => {
-        const item = document.createElement("li");
-        item.innerHTML =
-            `<span class="numero">Volta ${v.numero}</span>` +
-            `<span>${formatar(v.parcial)}</span>` +
-            `<span class="total">${formatar(v.total)}</span>`;
-        listaVoltas.appendChild(item);
-    });
-    vazio.hidden = voltas.length > 0;
-};
-
-const desenhar = (estado) => {
-    visor.textContent = formatar(estado.visor);
-    expressao.textContent = estado.expressao;
-
-    visor.classList.toggle("pequeno", estado.visor >= 3600000);
-    visor.classList.toggle("pausado", !estado.rodando && estado.visor > 0);
-
-    botaoAlternar.textContent = estado.rodando
-        ? "Pausar"
-        : (estado.visor > 0 ? "Continuar" : "Iniciar");
-    botaoVolta.disabled = !estado.rodando;
-
-    desenharVoltas(estado.voltas);
-};
-
-const atualizar = () => {
-    const estado = cronometro.estado();
-    desenhar(estado);
-    quadro = estado.rodando ? requestAnimationFrame(atualizar) : null;
-};
-
-const executar = (acao) => {
-    switch (acao) {
-        case "alternar":
-            cronometro.alternar();
-            break;
-        case "volta":
-            cronometro.volta();
-            break;
-        case "zerar":
-            cronometro.zerar();
-            break;
+    if (encerrado) {
+        acumulado = 0;
+        totalPausas = 0;
+        historico.innerHTML = "";
+        encerrado = false;
     }
 
-    if (quadro !== null) {
-        cancelAnimationFrame(quadro);
-    }
-    atualizar();
-};
+    inicio = Date.now();
+    intervalo = setInterval(atualizarDisplay, 10);
+    rodando = true;
+    atualizarBotao();
+}
 
-botoes.forEach((botao) => {
-    botao.addEventListener("click", () => {
-        executar(botao.dataset.acao);
-    });
+function pausar() {
+    if (!rodando) {
+        return;
+    }
+
+    clearInterval(intervalo);
+    intervalo = null;
+    acumulado += Math.max(0, Date.now() - inicio);
+    rodando = false;
+
+    atualizarDisplay();
+    registrarPausa();
+    atualizarBotao();
+}
+
+function parar() {
+    if (encerrado) {
+        return;
+    }
+
+    clearInterval(intervalo);
+    intervalo = null;
+    acumulado = 0;
+    rodando = false;
+    encerrado = true;
+
+    atualizarDisplay();
+    atualizarBotao();
+}
+
+startStop.addEventListener("click", function () {
+    if (rodando) {
+        pausar();
+    } else {
+        iniciar();
+    }
 });
 
-document.addEventListener("keydown", (event) => {
+reset.addEventListener("click", parar);
+
+document.addEventListener("keydown", function (event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
+        return;
+    }
+
     const tecla = event.key.toLowerCase();
 
     if (event.target.tagName === "BUTTON" && (tecla === " " || tecla === "enter")) {
-        return; 
+        return;
     }
 
-    if (tecla === " " || tecla === "enter") {
-        executar("alternar");
-    } else if (tecla === "l") {
-        executar("volta");
-    } else if (tecla === "escape" || tecla === "c" || tecla === "backspace") {
-        executar("zerar");
+    if (tecla === "i") {
+        iniciar();
+    } else if (tecla === "p") {
+        pausar();
+    } else if (tecla === "s" || tecla === "escape") {
+        parar();
+    } else if (tecla === " ") {
+        if (rodando) {
+            pausar();
+        } else {
+            iniciar();
+        }
     } else {
         return;
     }
@@ -165,4 +143,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
 });
 
-atualizar();
+document.addEventListener("visibilitychange", atualizarDisplay);
+
+atualizarDisplay();
+atualizarBotao();
